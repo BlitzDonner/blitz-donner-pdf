@@ -39,7 +39,7 @@ trap 'rm -rf "$BUILD_DIR"' EXIT
 
 echo "— Baue blitz-donner-pdf-$VERSION.zip"
 rsync -a --exclude='.git' --exclude='.github' --exclude='graphify-out' \
-	--exclude='.DS_Store' --exclude='tools' --exclude='To Do.md' --exclude='docs' --exclude='tests' "$REPO_DIR/" "$BUILD_DIR/blitz-donner-pdf/"
+	--exclude='.DS_Store' --exclude='tools' --exclude='To Do.md' --exclude='docs' --exclude='tests' --exclude='DECKPLAN.md' "$REPO_DIR/" "$BUILD_DIR/blitz-donner-pdf/"
 ( cd "$BUILD_DIR" && zip -qr "blitz-donner-pdf-$VERSION.zip" blitz-donner-pdf )
 ZIP="$BUILD_DIR/blitz-donner-pdf-$VERSION.zip"
 shasum -a 256 "$ZIP"
