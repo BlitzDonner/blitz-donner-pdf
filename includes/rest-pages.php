@@ -108,11 +108,11 @@ function bdpdf_rest_save_page( $request ) {
 	$image = preg_replace( '#^data:image/jpeg;base64,#', '', $image );
 	$data  = base64_decode( $image, true );
 	if ( false === $data || strlen( $data ) > 6 * MB_IN_BYTES ) {
-		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert er die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
 	}
 	$info = getimagesizefromstring( $data );
 	if ( false === $info || 'image/jpeg' !== $info['mime'] || $info[0] > 4096 || $info[1] > 4096 ) {
-		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert er die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
 	}
 
 	$dir = bdpdf_pages_base( $att_id );

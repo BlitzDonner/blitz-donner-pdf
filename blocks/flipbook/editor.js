@@ -50,6 +50,19 @@
 	}
 
 	/**
+	 * Prüft, ob toDataURL echte JPEG-Daten geliefert hat (Präfix plus
+	 * JPEG-Magic-Bytes FF D8 FF, base64 «/9j/»). Browser mit Canvas-Schutz
+	 * (z.B. Firefox resistFingerprinting, CanvasBlocker) liefern sonst leere
+	 * oder ersetzte Daten, die der Server als bdpdf_bad_image ablehnt.
+	 */
+	function istJpegDataUrl( url ) {
+		return 'string' === typeof url && 0 === url.indexOf( 'data:image/jpeg;base64,/9j/' );
+	}
+
+	/** Verständliche Meldung, wenn der Browser die Bilddaten blockiert. */
+	const BLOCKIERT_TEXT = __( 'Dein Browser blockiert die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' );
+
+	/**
 	 * Rendert das PDF und lädt jede BUCHSEITE zur REST-Route hoch.
 	 *
 	 * layout 'single': eine Buchseite pro PDF-Seite (Standard).
@@ -116,6 +129,11 @@
 					pageW = part.width;
 					pageH = part.height;
 				}
+				const image = part.toDataURL( 'image/jpeg', 0.9 );
+				if ( ! istJpegDataUrl( image ) ) {
+					// Gar nicht erst hochladen: der Server würde ablehnen.
+					throw { code: 'bdpdf_blocked', message: BLOCKIERT_TEXT };
+				}
 				await apiFetch( {
 					path: '/bdpdf/v1/pages/' + pdfId,
 					method: 'POST',
@@ -127,7 +145,7 @@
 						layout: spread ? 'spread' : 'single',
 						cover_single: coverSingle ? 1 : 0,
 						tail_single: tailSingle ? 1 : 0,
-						image: part.toDataURL( 'image/jpeg', 0.9 ),
+						image: image,
 					},
 				} );
 				onProgress( bookPage, total );
@@ -206,6 +224,7 @@
 
 			const [ status, setStatus ]       = useState( 'leer' ); // leer | prueft | rendert | bereit | fehler
 			const [ progress, setProgress ]   = useState( { done: 0, total: 0 } );
+			const [ blockiert, setBlockiert ] = useState( false );
 			const [ pages, setPages ]         = useState( null );
 			const [ pagesMeta, setPagesMeta ] = useState( { coverSingle: false, w: 0, h: 0, sizeText: '', dateText: '' } );
 			const [ spreadIdx, setSpreadIdx ] = useState( 0 );
@@ -240,6 +259,7 @@
 
 			const onSelect = function ( media ) {
 				setPages( null );
+				setBlockiert( false );
 				setSpreadIdx( 0 );
 				setStatus( 'prueft' );
 				setAttributes( {
@@ -308,6 +328,8 @@
 						// eslint-disable-next-line no-console
 						console.error( '[bdpdf]', err );
 						if ( ! cancelled ) {
+							// Vorab erkannt oder vom Server als ungültiges Bild abgelehnt.
+							setBlockiert( !! err && ( 'bdpdf_blocked' === err.code || 'bdpdf_bad_image' === err.code ) );
 							setStatus( 'fehler' );
 						}
 					}
@@ -360,7 +382,9 @@
 				statusText = __( 'Seiten werden gerendert und gespeichert …', 'blitz-donner-pdf' )
 					+ ( progress.total ? ` (${ progress.done }/${ progress.total })` : '' );
 			} else if ( 'fehler' === status ) {
-				statusText = __( 'Rendern fehlgeschlagen – Details in der Browser-Konsole.', 'blitz-donner-pdf' );
+				statusText = blockiert
+					? BLOCKIERT_TEXT
+					: __( 'Rendern fehlgeschlagen – Details in der Browser-Konsole.', 'blitz-donner-pdf' );
 			}
 
 			// Vorschau-Inhalt: Doppelseite (React, ohne StPageFlip).
