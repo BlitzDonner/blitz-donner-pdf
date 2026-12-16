@@ -79,8 +79,18 @@
 
 		// Erster Pass: nur Seitenbreiten lesen (billig, ohne Rendern).
 		const widths = [];
+		let quer     = false;
 		for ( let i = 1; i <= pdf.numPages; i++ ) {
-			widths.push( ( await pdf.getPage( i ) ).getViewport( { scale: 1 } ).width );
+			const vp = ( await pdf.getPage( i ) ).getViewport( { scale: 1 } );
+			widths.push( vp.width );
+			quer = quer || vp.width > vp.height;
+		}
+		// Doppelseiten gewählt, aber keine einzige Querseite: Das PDF enthält
+		// Einzelseiten. Geteilt würden die Hälften über 4096 px hoch und der
+		// Server lehnt sie ab (bdpdf_bad_image, #CBA). Nichts hochladen, der
+		// Aufrufer stellt auf Einzelseiten um.
+		if ( spread && ! quer ) {
+			return 'keine-doppelseiten';
 		}
 		const maxW        = Math.max.apply( null, widths );
 		const singles     = widths.map( ( w ) => spread && w < 0.75 * maxW );
@@ -315,11 +325,24 @@
 							return;
 						}
 						setStatus( 'rendert' );
-						await renderAndUpload( attributes.pdfId, attributes.pdfUrl, pageLayout, ( done, total ) => {
+						const ergebnis = await renderAndUpload( attributes.pdfId, attributes.pdfUrl, pageLayout, ( done, total ) => {
 							if ( ! cancelled ) {
 								setProgress( { done, total } );
 							}
 						} );
+						if ( 'keine-doppelseiten' === ergebnis ) {
+							// Effekt läuft mit «Einzelseiten» erneut und übernimmt
+							// vorhandene Seiten oder rendert sie neu.
+							if ( ! cancelled ) {
+								setAttributes( { pageLayout: 'single' } );
+								wp.data.dispatch( 'core/notices' ).createNotice(
+									'info',
+									__( 'Dieses PDF enthält keine Doppelseiten. Das Seitenlayout wurde auf «Einzelseiten» gestellt.', 'blitz-donner-pdf' ),
+									{ type: 'snackbar' }
+								);
+							}
+							return;
+						}
 						const done = await apiFetch( { path: '/bdpdf/v1/pages/' + attributes.pdfId } );
 						if ( ! cancelled ) {
 							uebernehmen( done );
