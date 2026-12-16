@@ -1,0 +1,14 @@
+#CBA Firefox-Probe 3, Max' Firefox 162 (macOS), rell.ch/wp-admin/post-new.php, 16.12.2026.
+Ablauf: Block «BD PDF» eingefügt, PDF 3305 aus der Mediathek gewählt (kein neuer Upload).
+Mitschnitt, wie von PIKE übermittelt (Rohzeilen [CBA3]):
+
+clientSide true, isolated false
+34526 attrs [[null,""]]
+40791 attrs [[3305,"https://rell.ch/wp-content/uploads/2026/12/20260100_VARELLIO…"]]
+40807 GET /bdpdf/v1/pages/3305 ok count 16
+48349 GET /bdpdf/v1/pages/3305 ok count 16
+49685 POST /bdpdf/v1/pages/3305 page=1 img=data:image/jpeg;base64,/9j/4AA len=2879779
+→ 400 bdpdf_bad_image «Ungültige Bilddaten.» (editor.js:309)
+
+Deutung: GET liefert count 16 mit layout single, trotzdem neu gerendert, also stand der Block auf spread.
+len 2'879'779 passt zu einer Hälfte 2000x5611 px (> 4096 px), Ablehnung durch rest-pages.php.

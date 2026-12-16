@@ -1,0 +1,5 @@
+- Behoben: Ist «Doppelseiten» gewählt, das PDF hat aber nur einzelne Hochformat-Seiten, stellt der Block selbst auf «Einzelseiten» um, statt mit «Ungültige Bilddaten» abzubrechen.
+- Behoben: Sehr lange oder grosse Seiten werden so verkleinert, dass sie gespeichert werden können.
+- Verbessert: Klarere Fehlermeldungen, wenn ein Seitenbild zu gross ist oder der Browser die Bilddaten blockiert.
+- Verbessert: Nach einem Update lädt der Editor sicher die neuen Skripte.
+- Verbessert: Interne Überarbeitung der Update-Prüfung. Für Sie ändert sich nichts.

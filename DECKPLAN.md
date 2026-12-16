@@ -24,7 +24,7 @@ WordPress-Plugin «Blitz & Donner PDF» (Block «BD PDF Flipbook»). Ausführlic
 
 ## Stand (16.12.2026)
 - Live auf rell.ch: 0.11.1. #CBA, Fix für 0.11.2 im Repo: Mit «Doppelseiten» bei PDF 3305 (nur Hochformat 612x859 pt) wurden die Hälften 2000x5613 px gross, und der Server lehnte sie ab (400). Das hängt nicht vom Browser ab. Beleg: Probe in Firefox, der Body war 2'879'779 Zeichen lang, passend zu 2000x5611.
-- `blocks/flipbook/block.json` "version" stand seit 0.8.4 still und muss mit jedem Release mitgezogen werden (sonst lädt der Browser alte Skripte aus dem Cache).
+- Versionsstellen bei jedem Release: Header und `BDPDF_VERSION` in `blitz-donner-pdf.php`, `Stable tag` in `readme.txt`, `"version"` in `blocks/flipbook/block.json` und `'version'` in `blocks/flipbook/editor.asset.php`. Die letzten beiden standen bis 0.11.2 auf 0.8.4, deshalb lud der Browser alte Skripte aus dem Cache. Andere Blöcke gibt es im Repo nicht (geprüft 16.12.2026).
 
 ## Läufe
 - `node tests/jpeg-pruefung-test.mjs`, `node tests/doppelseiten-test.mjs` (je unter 1 s)

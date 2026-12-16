@@ -36,7 +36,7 @@
  *                                                   // bdliz-Modul einmalig (legacy_const)
  *   ) );
  *
- * KOPIE-VERSION: 3.1.0 – diese Nummer beim Registrieren ueber den Lader
+ * KOPIE-VERSION: 3.2.0 – diese Nummer beim Registrieren ueber den Lader
  * (bd-update-client-loader.php) als Literal angeben und bei jeder
  * Aktualisierung der Kopie mitfuehren. Der Lader laedt siteweit die
  * hoechste registrierte Kopie (newest wins).
@@ -105,6 +105,15 @@ class BD_Update_Client {
 	/** @var string Optionaler wp-config-Konstantenname fuer das Token. */
 	private $const_key;
 
+	/** @var array Slugs der B&D-Plugins dieser Installation (Update-Newsletter-Hinweis). */
+	private static $nl_plugins = array();
+
+	/** @var string Server-URL fuer den Update-Newsletter. */
+	private static $nl_server = '';
+
+	/** @var bool Hinweis und Absende-Handler schon eingehaengt? */
+	private static $nl_hooked = false;
+
 	/** @var array|null Cache der Server-Antwort innerhalb eines Requests. */
 	private $remote = null;
 
@@ -116,6 +125,15 @@ class BD_Update_Client {
 		$this->version     = $args['version'];
 		$this->option_key  = isset( $args['option_key'] ) ? $args['option_key'] : '';
 		$this->const_key   = isset( $args['const_key'] ) ? $args['const_key'] : '';
+
+		// Update-Newsletter-Hinweis: alle Instanzen einer Installation teilen sich einen Hinweis.
+		self::$nl_plugins[ $this->slug ] = $this->slug;
+		self::$nl_server                 = $this->server_url;
+		if ( ! self::$nl_hooked ) {
+			self::$nl_hooked = true;
+			add_action( 'admin_notices', array( __CLASS__, 'newsletter_notice' ) );
+			add_action( 'admin_post_bd_update_newsletter', array( __CLASS__, 'newsletter_submit' ) );
+		}
 
 		// In die Update-Pruefung einklinken.
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'check_for_update' ) );
@@ -656,6 +674,109 @@ class BD_Update_Client {
 			echo esc_html__( 'Lizenz abgelaufen – keine Updates. Das Plugin funktioniert weiterhin normal.', 'bd-update-client' );
 			echo '</p></div>';
 		}
+	}
+
+	/* --------------------------------------------------------------------- */
+	/* Update-Newsletter (freiwillig, nie vorausgewaehlt)                    */
+	/* --------------------------------------------------------------------- */
+
+	/** Meldungen nach dem Absenden (Parameter bd_nl auf plugins.php). */
+	private static function newsletter_message( $code ) {
+		$m = array(
+			'ok'        => array( 'success', __( 'Fast geschafft: Wir haben Ihnen eine Bestätigungsmail geschickt. Erst mit dem Klick auf den Link darin ist die Anmeldung gültig.', 'bd-update-client' ) ),
+			'email'     => array( 'error', __( 'Bitte geben Sie eine gültige E-Mail-Adresse an.', 'bd-update-client' ) ),
+			'no_plugin' => array( 'error', __( 'Bitte wählen Sie mindestens ein Plugin.', 'bd-update-client' ) ),
+			'no_list'   => array( 'error', __( 'Für ein gewähltes Plugin gibt es noch keine Neuigkeiten-Liste. Bitte wählen Sie es ab.', 'bd-update-client' ) ),
+			'rate'      => array( 'error', __( 'Zu viele Versuche. Bitte versuchen Sie es in einer Stunde erneut.', 'bd-update-client' ) ),
+			'fehler'    => array( 'error', __( 'Die Anmeldung ist gerade nicht möglich. Bitte versuchen Sie es später erneut.', 'bd-update-client' ) ),
+		);
+		return isset( $m[ $code ] ) ? $m[ $code ] : null;
+	}
+
+	/** Plugins dieser Installation, die der Server im Katalog fuehrt: Slug => Name (12 h gecacht). */
+	private static function newsletter_offer() {
+		$catalog = get_transient( 'bd_nl_katalog' );
+		if ( ! is_array( $catalog ) ) {
+			$res     = wp_remote_get( self::$nl_server . '/wp-json/bd-updater/catalog', array( 'timeout' => 5 ) );
+			$catalog = is_wp_error( $res ) || 200 !== wp_remote_retrieve_response_code( $res ) ? array() : (array) json_decode( wp_remote_retrieve_body( $res ), true );
+			set_transient( 'bd_nl_katalog', $catalog, $catalog ? 12 * HOUR_IN_SECONDS : 15 * MINUTE_IN_SECONDS );
+		}
+		$offer = array();
+		foreach ( $catalog as $p ) {
+			if ( isset( $p['slug'], $p['name'], self::$nl_plugins[ $p['slug'] ] ) ) {
+				$offer[ $p['slug'] ] = $p['name'];
+			}
+		}
+		return $offer;
+	}
+
+	/** Hinweis unter «Plugins»: Anmeldung zu Neuigkeiten, Plugins ohne Vorauswahl. */
+	public static function newsletter_notice() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'plugins' !== $screen->id || ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		// Ganze Installation abschalten (Agentur, mehrere Admins): add_filter( 'bd_update_client_newsletter_hinweis', '__return_false' ).
+		if ( ! apply_filters( 'bd_update_client_newsletter_hinweis', true ) ) {
+			return;
+		}
+		$msg = isset( $_GET['bd_nl'] ) ? self::newsletter_message( sanitize_key( wp_unslash( $_GET['bd_nl'] ) ) ) : null;
+		if ( $msg ) {
+			echo '<div class="notice notice-' . esc_attr( $msg[0] ) . ' is-dismissible"><p>' . esc_html( $msg[1] ) . '</p></div>';
+		}
+		if ( get_user_meta( get_current_user_id(), 'bd_nl_hinweis_zu', true ) ) {
+			return;
+		}
+		$offer = self::newsletter_offer();
+		if ( ! $offer ) {
+			return;
+		}
+		echo '<div class="notice notice-info"><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<p><strong>' . esc_html__( 'Neuigkeiten zu Ihren Blitz & Donner Plugins (freiwillig)', 'bd-update-client' ) . '</strong><br>';
+		echo esc_html__( 'Wir schreiben nur, wenn ein Plugin neue Funktionen bekommt. Wählen Sie die Plugins, zu denen Sie Neuigkeiten möchten, und geben Sie Ihre E-Mail-Adresse an. Sie erhalten zuerst eine Bestätigungsmail, und jede Mail enthält einen Abmeldelink. Ihre Adresse wird in unserem Newsletter-System gespeichert und nicht weitergegeben.', 'bd-update-client' ) . ' ';
+		echo '<a href="https://blitzdonner.ch/datenschutz/" target="_blank" rel="noopener">' . esc_html__( 'Datenschutzerklärung', 'bd-update-client' ) . '</a></p>';
+		foreach ( $offer as $slug => $name ) {
+			echo '<p style="margin:2px 0"><label><input type="checkbox" name="bd_nl_plugins[]" value="' . esc_attr( $slug ) . '"> ' . esc_html( $name ) . '</label></p>';
+		}
+		echo '<p><label>' . esc_html__( 'E-Mail-Adresse', 'bd-update-client' ) . ' <input type="email" name="bd_nl_email" class="regular-text"></label> ';
+		echo '<input type="hidden" name="action" value="bd_update_newsletter">';
+		wp_nonce_field( 'bd_update_newsletter', 'bd_nl_nonce' );
+		echo '<button type="submit" name="bd_nl_aktion" value="anmelden" class="button button-primary">' . esc_html__( 'Anmelden', 'bd-update-client' ) . '</button> ';
+		echo '<button type="submit" name="bd_nl_aktion" value="zu" class="button-link">' . esc_html__( 'Nicht mehr anzeigen', 'bd-update-client' ) . '</button></p>';
+		echo '</form></div>';
+	}
+
+	/** Absenden: Anmeldung an den Update-Server schicken oder den Hinweis ausblenden. */
+	public static function newsletter_submit() {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung.', 'bd-update-client' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'bd_update_newsletter', 'bd_nl_nonce' );
+		$code = 'ok';
+		if ( isset( $_POST['bd_nl_aktion'] ) && 'zu' === $_POST['bd_nl_aktion'] ) {
+			update_user_meta( get_current_user_id(), 'bd_nl_hinweis_zu', 1 );
+			$code = '';
+		} else {
+			$slugs = array_intersect( array_map( 'sanitize_key', (array) wp_unslash( isset( $_POST['bd_nl_plugins'] ) ? $_POST['bd_nl_plugins'] : array() ) ), self::$nl_plugins );
+			$res   = wp_remote_post( self::$nl_server . '/wp-json/bd-updater/newsletter', array(
+				'timeout' => 15,
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => wp_json_encode( array(
+					'email' => sanitize_email( wp_unslash( isset( $_POST['bd_nl_email'] ) ? $_POST['bd_nl_email'] : '' ) ),
+					'slugs' => array_values( $slugs ),
+				) ),
+			) );
+			if ( is_wp_error( $res ) ) {
+				$code = 'fehler';
+			} elseif ( 200 !== wp_remote_retrieve_response_code( $res ) ) {
+				$body = json_decode( wp_remote_retrieve_body( $res ), true );
+				$code = isset( $body['code'] ) && self::newsletter_message( $body['code'] ) ? $body['code'] : 'fehler';
+			} else {
+				update_user_meta( get_current_user_id(), 'bd_nl_hinweis_zu', 1 );
+			}
+		}
+		wp_safe_redirect( $code ? add_query_arg( 'bd_nl', $code, admin_url( 'plugins.php' ) ) : admin_url( 'plugins.php' ) );
+		exit;
 	}
 }
 

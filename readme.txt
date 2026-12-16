@@ -4,7 +4,7 @@ Tags: pdf, flipbook, block, media
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.11.1
+Stable tag: 0.11.2
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -42,6 +42,13 @@ Nein. Alle Bibliotheken liegen im Plugin, das PDF kommt aus der eigenen Mediathe
 Alle Seiten werden im Browser vorgerendert. Bis etwa 60 Seiten bleibt die Ladezeit angenehm; darüber steigt sie spürbar.
 
 == Changelog ==
+
+= 0.11.2 =
+* Behoben: Ist «Doppelseiten» gewählt, das PDF hat aber nur einzelne Hochformat-Seiten, stellt der Block selbst auf «Einzelseiten» um, statt mit «Ungültige Bilddaten» abzubrechen.
+* Behoben: Sehr lange oder grosse Seiten werden so verkleinert, dass sie gespeichert werden können.
+* Verbessert: Klarere Fehlermeldungen, wenn ein Seitenbild zu gross ist oder der Browser die Bilddaten blockiert.
+* Verbessert: Nach einem Update lädt der Editor sicher die neuen Skripte.
+* Verbessert: Interne Überarbeitung der Update-Prüfung. Für Sie ändert sich nichts.
 
 = 0.11.1 =
 * Das Buch passt sich in den verfügbaren Platz ein (Fenster, Lightbox, Vollbild): Seite bzw. Doppelseite ganz sichtbar, Leiste immer im Bild. Beim Ändern der Fenstergrösse baut es sich auf derselben Seite neu auf.

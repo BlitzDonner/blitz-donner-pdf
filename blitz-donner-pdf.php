@@ -3,7 +3,7 @@
  * Plugin Name:       Blitz & Donner PDF
  * Plugin URI:        https://plugins.blitzdonner.ch/plugin/blitz-donner-pdf/
  * Description:       Zeigt ein PDF aus der Mediathek als Buch an, in dem Besucher blättern können. Für Flyer und Karten dreht sich das Blatt um. Ohne Verbindung zu fremden Servern.
- * Version:           0.11.1
+ * Version:           0.11.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Blitz & Donner
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BDPDF_VERSION', '0.11.1' );
+define( 'BDPDF_VERSION', '0.11.2' );
 define( 'BDPDF_PLUGIN_FILE', __FILE__ );
 define( 'BDPDF_TARGET_WIDTH', 2000 ); // Pixelbreite der vorgerenderten Seitenbilder.
 
@@ -83,7 +83,7 @@ bdliz_register(
 // veraltete Kopie eines anderen Plugins kann Updates nicht mehr blockieren).
 require_once __DIR__ . '/includes/bd-update-client-loader.php';
 bd_update_client_register(
-	'3.1.0',
+	'3.2.0',
 	__DIR__ . '/includes/class-bd-update-client.php'
 );
 
