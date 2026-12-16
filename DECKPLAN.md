@@ -15,10 +15,16 @@ WordPress-Plugin «Blitz & Donner PDF» (Block «BD PDF Flipbook»). Ausführlic
 - Release: Skill `bd-wp-plugin`, `tools/release.sh`
 
 ## Entscheide von Max
-- 16.12.2026 (#CBA): Liefert der Browser keine echten JPEG-Daten, meldet der Editor das verständlich, statt still zu scheitern. Das Rendern soll in Firefox funktionieren, ohne Ausnahmen pro Nutzer.
+- 16.12.2026 (#CBA): Liefert der Browser keine echten JPEG-Daten, meldet der Editor das verständlich, statt still zu scheitern. Ohne Ausnahmen pro Nutzer oder Browser.
+
+## Wege der Seitenbilder (Render-Pfade)
+- **Editor, Mediathek-PDF:** `editor.js` renderAndUpload rendert im Browser und lädt jede Buchseite über POST `bdpdf/v1/pages/<id>` hoch. Der Server prüft auf echtes JPEG (sonst `bdpdf_bad_image`) und auf höchstens 4096 px und 6 MB je Bild (sonst `bdpdf_image_too_large`). Seit 0.11.2 begrenzt der Editor den Massstab, sodass kein Teil 4096 px überschreitet. Steht «Doppelseiten» bei einem PDF ohne Querseite, stellt er auf «Einzelseiten» um.
+- **Frontend, Mediathek-PDF:** zeigt die vorgerenderten Bilder. Das gespeicherte Layout (`_bdpdf_pages.layout`) gilt, nicht das Blockattribut.
+- **Frontend, externes PDF (`pdfUrl` ohne `pdfId`):** `view.mjs` rendert im Browser, ohne Upload und ohne 4096-px-Grenze. Mit `pageLayout: spread` teilt es jede Seite, die nicht unter 75 % der breitesten liegt. Ein reines Hochformat-PDF mit spread wird also falsch halbiert angezeigt, es gibt aber keinen Fehler. Nur Befund, nicht umgebaut (#CBA).
 
 ## Stand (16.12.2026)
-- Live auf rell.ch: 0.11.1. #CBA ist offen: In Max' und Felix' Firefox scheitert der Upload (400 bdpdf_bad_image). In Chrome und im headless Firefox klappt er. Die Ursache im echten Firefox ist noch nicht belegt.
+- Live auf rell.ch: 0.11.1. #CBA, Fix für 0.11.2 im Repo: Mit «Doppelseiten» bei PDF 3305 (nur Hochformat 612x859 pt) wurden die Hälften 2000x5613 px gross, und der Server lehnte sie ab (400). Das hängt nicht vom Browser ab. Beleg: Probe in Firefox, der Body war 2'879'779 Zeichen lang, passend zu 2000x5611.
+- `blocks/flipbook/block.json` "version" stand seit 0.8.4 still und muss mit jedem Release mitgezogen werden (sonst lädt der Browser alte Skripte aus dem Cache).
 
 ## Läufe
-- `node tests/jpeg-pruefung-test.mjs` (unter 1 s)
+- `node tests/jpeg-pruefung-test.mjs`, `node tests/doppelseiten-test.mjs` (je unter 1 s)

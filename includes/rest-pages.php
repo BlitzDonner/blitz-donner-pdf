@@ -107,12 +107,20 @@ function bdpdf_rest_save_page( $request ) {
 	// in plausibler Grösse sein – wir speichern nichts Ungeprüftes.
 	$image = preg_replace( '#^data:image/jpeg;base64,#', '', $image );
 	$data  = base64_decode( $image, true );
-	if ( false === $data || strlen( $data ) > 6 * MB_IN_BYTES ) {
-		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert er die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+	if ( false === $data ) {
+		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert ein Schutz gegen Fingerprinting die Bilddaten. Bitte den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+	}
+	// Eigener Code für die Grenzen, damit der Editor sie nicht als
+	// blockierten Browser meldet (#CBA).
+	if ( strlen( $data ) > 6 * MB_IN_BYTES ) {
+		return new WP_Error( 'bdpdf_image_too_large', __( 'Seitenbild zu gross (höchstens 4096 px / 6 MB).', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
 	}
 	$info = getimagesizefromstring( $data );
-	if ( false === $info || 'image/jpeg' !== $info['mime'] || $info[0] > 4096 || $info[1] > 4096 ) {
-		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert er die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+	if ( false === $info || 'image/jpeg' !== $info['mime'] ) {
+		return new WP_Error( 'bdpdf_bad_image', __( 'Ungültige Bilddaten: Der Browser hat kein echtes JPEG geschickt. Vermutlich blockiert ein Schutz gegen Fingerprinting die Bilddaten. Bitte den Schutz für diese Seite lockern.', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
+	}
+	if ( $info[0] > 4096 || $info[1] > 4096 ) {
+		return new WP_Error( 'bdpdf_image_too_large', __( 'Seitenbild zu gross (höchstens 4096 px / 6 MB).', 'blitz-donner-pdf' ), array( 'status' => 400 ) );
 	}
 
 	$dir = bdpdf_pages_base( $att_id );

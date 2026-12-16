@@ -60,7 +60,7 @@
 	}
 
 	/** Verständliche Meldung, wenn der Browser die Bilddaten blockiert. */
-	const BLOCKIERT_TEXT = __( 'Dein Browser blockiert die Bilddaten (z. B. Firefox-Fingerprinting-Schutz). Bitte in Chrome oder Safari einfügen oder den Schutz für diese Seite lockern.', 'blitz-donner-pdf' );
+	const BLOCKIERT_TEXT = __( 'Dein Browser blockiert die Bilddaten (z. B. ein Schutz gegen Fingerprinting). Bitte den Schutz für diese Seite lockern und das PDF erneut wählen.', 'blitz-donner-pdf' );
 
 	/**
 	 * Rendert das PDF und lädt jede BUCHSEITE zur REST-Route hoch.
@@ -110,7 +110,14 @@
 			const base = page.getViewport( { scale: 1 } );
 			// Doppelseiten rendern auf 2×target, damit jede Hälfte target breit
 			// ist; einzelne Umschlagseiten bekommen dieselbe Pixeldichte.
-			const scale    = spread ? ( 2 * target ) / maxW : target / base.width;
+			const geteilt  = spread && ! singles[ i - 1 ];
+			// Kein Teil über 4096 px (Servergrenze): lange Hochseiten und
+			// gemischte PDFs werden kleiner gerendert statt abgelehnt (#CBA).
+			const scale    = Math.min(
+				spread ? ( 2 * target ) / maxW : target / base.width,
+				4096 / base.height,
+				( geteilt ? 8192 : 4096 ) / base.width
+			);
 			const viewport = page.getViewport( { scale } );
 			const canvas   = document.createElement( 'canvas' );
 			canvas.width   = Math.round( viewport.width );
@@ -118,7 +125,7 @@
 			await page.render( { canvasContext: canvas.getContext( '2d' ), viewport, intent: 'print' } ).promise;
 
 			const parts = [];
-			if ( spread && ! singles[ i - 1 ] ) {
+			if ( geteilt ) {
 				const halfW = Math.floor( canvas.width / 2 );
 				const left  = document.createElement( 'canvas' );
 				left.width  = halfW;
@@ -334,6 +341,8 @@
 							// Effekt läuft mit «Einzelseiten» erneut und übernimmt
 							// vorhandene Seiten oder rendert sie neu.
 							if ( ! cancelled ) {
+								// Automatische Korrektur, kein eigener Undo-Schritt.
+								wp.data.dispatch( 'core/block-editor' ).__unstableMarkNextChangeAsNotPersistent();
 								setAttributes( { pageLayout: 'single' } );
 								wp.data.dispatch( 'core/notices' ).createNotice(
 									'info',
@@ -352,7 +361,7 @@
 						console.error( '[bdpdf]', err );
 						if ( ! cancelled ) {
 							// Vorab erkannt oder vom Server als ungültiges Bild abgelehnt.
-							setBlockiert( !! err && ( 'bdpdf_blocked' === err.code || 'bdpdf_bad_image' === err.code ) );
+							setBlockiert( !! err && ( 'bdpdf_blocked' === err.code || 'bdpdf_bad_image' === err.code ) ); // nur echtes Nicht-JPEG, nicht bdpdf_image_too_large
 							setStatus( 'fehler' );
 						}
 					}
